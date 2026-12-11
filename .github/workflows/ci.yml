@@ -1,0 +1,76 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  mobile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: '1.4.5'
+      - run: bun install --frozen-lockfile
+      - name: Verify runtime pin (main)
+        if: github.event_name != 'pull_request'
+        run: bun ../scripts/ota-precheck.mjs
+      - name: Check native runtime drift (PR)
+        if: github.event_name == 'pull_request'
+        run: |
+          if ! bun ../scripts/ota-precheck.mjs; then
+            echo "::warning::Native inputs changed relative to mobile/.runtime-pin. Plan a runtimeVersion bump and native build before publishing an OTA."
+            echo "### Native runtime drift detected" >> "$GITHUB_STEP_SUMMARY"
+            echo "This PR modifies native inputs (\`bun.lock\`, \`app.json\`, \`config-plugins/\`, or \`watch/\`). A new native build is required before the next OTA update." >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - run: bun run typecheck
+      - run: bunx vitest run
+  gatekeeper:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: '1.4.5'
+      - run: cd gatekeeper && bun test tests/
+      - run: python3 -m unittest discover -s gatekeeper/tests/python
+  watch-swift:
+    runs-on: macos-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: '1.4.5'
+      - run: cd mobile && bun install --frozen-lockfile
+      - name: Build Watch Swift check binary
+        run: cd mobile/watch/HermesWatchCore && swift build --product HermesWatchCoreCheck
+      - run: cd gatekeeper && bun test tests/watch-interop.test.mjs tests/watch-stream.test.mjs
+      - run: cd mobile && bunx vitest run tests/watch-config-plugin.test.ts
+      - name: Typecheck Watch SwiftUI target
+        run: |
+          xcrun -sdk watchsimulator swiftc -typecheck \
+            -target arm64-apple-watchos10.0-simulator \
+            mobile/watch/HermesWatchCore/Sources/HermesWatchCore/*.swift \
+            mobile/watch/HermesWatchApp/*.swift

@@ -1,0 +1,113 @@
+name: Release OTA
+
+on:
+  workflow_dispatch:
+    inputs:
+      channel:
+        description: Target EAS Update channel
+        type: choice
+        required: true
+        default: preview
+        options:
+          - preview
+          - production
+      platform:
+        description: Target platform
+        type: choice
+        required: true
+        default: all
+        options:
+          - all
+          - ios
+          - android
+      rollout_percentage:
+        description: Rollout percentage (1-100)
+        type: string
+        required: true
+        default: '100'
+      message:
+        description: Optional release message (defaults to latest commit summary)
+        type: string
+        required: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-ota-${{ inputs.channel }}
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.repository == '0x178F/hermes-connect'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: ${{ inputs.channel }}
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: '1.4.5'
+
+      - name: Validate inputs, token, and OTA config
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+          INPUT_CHANNEL: ${{ inputs.channel }}
+          ROLLOUT: ${{ inputs.rollout_percentage }}
+        run: |
+          if [[ "$GITHUB_REF" != "refs/heads/main" && "$GITHUB_REF" != refs/tags/v* ]]; then
+            echo "::error::OTA updates may only be published from main or a v* tag (got $GITHUB_REF)."
+            exit 1
+          fi
+          if [ -z "$EXPO_TOKEN" ]; then
+            echo "::error::EXPO_TOKEN secret is required in the '${INPUT_CHANNEL}' GitHub environment."
+            exit 1
+          fi
+          if ! [[ "$ROLLOUT" =~ ^([1-9][0-9]?|100)$ ]]; then
+            echo "::error::rollout_percentage must be an integer between 1 and 100."
+            exit 1
+          fi
+          bun -e '
+            const cfg = require("./app.json").expo || {};
+            if (!cfg.updates?.enabled || !cfg.extra?.eas?.projectId) {
+              console.error("::error::EAS Updates are disabled or projectId is unset in mobile/app.json.");
+              process.exit(1);
+            }
+          '
+
+      - run: bun install --frozen-lockfile
+      - name: Verify clean tree and runtime pin
+        run: bun ../scripts/ota-precheck.mjs
+      - run: bun run typecheck
+      - run: bun run test
+
+      - name: Install eas-cli (isolated, no lifecycle scripts)
+        run: |
+          mkdir -p "$RUNNER_TEMP/eas-cli"
+          bun add --cwd "$RUNNER_TEMP/eas-cli" --exact --ignore-scripts eas-cli@28.2.0
+
+      - name: Publish EAS Update
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+          INPUT_CHANNEL: ${{ inputs.channel }}
+          INPUT_PLATFORM: ${{ inputs.platform }}
+          INPUT_ROLLOUT: ${{ inputs.rollout_percentage }}
+          INPUT_MESSAGE: ${{ inputs.message }}
+        run: |
+          MSG="$INPUT_MESSAGE"
+          if [ -z "$MSG" ]; then
+            MSG="$(git log -1 --pretty=%s | head -c 120) ($(git rev-parse --short HEAD))"
+          fi
+          "$RUNNER_TEMP/eas-cli/node_modules/.bin/eas" update \
+            --channel "$INPUT_CHANNEL" \
+            --environment "$INPUT_CHANNEL" \
+            --platform "$INPUT_PLATFORM" \
+            --rollout-percentage "$INPUT_ROLLOUT" \
+            --non-interactive \
+            --message "$MSG"

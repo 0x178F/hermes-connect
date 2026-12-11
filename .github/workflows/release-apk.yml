@@ -1,0 +1,265 @@
+name: Release Android APK
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag matching mobile/app.json version (e.g. v0.1.0)
+        type: string
+        required: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-apk-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: github.repository == '0x178F/hermes-connect'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: read
+    outputs:
+      tag: ${{ steps.meta.outputs.tag }}
+      version_code: ${{ steps.meta.outputs.version_code }}
+      is_prerelease: ${{ steps.meta.outputs.is_prerelease }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: '1.4.5'
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22'
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+
+      - name: Resolve and validate release tag
+        id: meta
+        env:
+          INPUT_TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ "${GITHUB_REF}" != "refs/heads/main" ] && [[ "${GITHUB_REF}" != refs/tags/v* ]]; then
+            echo "::error::Manual APK releases must run from main or a release tag (got ${GITHUB_REF})."
+            exit 1
+          fi
+          APP_VERSION="$(node -p "require('./mobile/app.json').expo.version")"
+          if [ "${{ github.event_name }}" = "push" ]; then
+            TAG="${GITHUB_REF_NAME}"
+          elif [ -n "$INPUT_TAG" ]; then
+            TAG="$INPUT_TAG"
+          else
+            TAG="v${APP_VERSION}"
+          fi
+          if ! [[ "$TAG" =~ ^v([0-9]+)\.([0-9]+)\.([0-9]+)(-[0-9A-Za-z.]+)?$ ]]; then
+            echo "::error::Invalid release tag '$TAG' (expected vX.Y.Z)."
+            exit 1
+          fi
+          TAG_BASE="${BASH_REMATCH[1]}.${BASH_REMATCH[2]}.${BASH_REMATCH[3]}"
+          PRERELEASE="${BASH_REMATCH[4]}"
+          if [ "$TAG_BASE" != "$APP_VERSION" ]; then
+            echo "::error::Tag '$TAG' does not match mobile/app.json version '$APP_VERSION'."
+            exit 1
+          fi
+          if git rev-parse -q --verify "refs/tags/${TAG}" >/dev/null; then
+            TAG_SHA="$(git rev-parse "refs/tags/${TAG}^{commit}")"
+            if [ "$TAG_SHA" != "$GITHUB_SHA" ]; then
+              echo "::error::Tag '$TAG' points to $TAG_SHA, not checked-out commit $GITHUB_SHA."
+              exit 1
+            fi
+          fi
+          BASE_CODE=$(( 10#${BASH_REMATCH[1]} * 10000 + 10#${BASH_REMATCH[2]} * 100 + 10#${BASH_REMATCH[3]} ))
+          if [ -z "$PRERELEASE" ]; then
+            PRE_OFFSET=99
+          elif [[ "$PRERELEASE" =~ ^-(alpha|beta|rc)(\.([0-9]+))?$ ]]; then
+            CHANNEL="${BASH_REMATCH[1]}"
+            RAW_NUM="${BASH_REMATCH[3]:-1}"
+            NUM=$(( 10#${RAW_NUM} ))
+            if [ "$NUM" -lt 1 ]; then
+              echo "::error::Prerelease number must be >= 1 in tag '$TAG'."
+              exit 1
+            fi
+            case "$CHANNEL" in
+              alpha) BASE_OFF=0; MAX_NUM=29 ;;
+              beta)  BASE_OFF=30; MAX_NUM=29 ;;
+              rc)    BASE_OFF=60; MAX_NUM=38 ;;
+            esac
+            if [ "$NUM" -gt "$MAX_NUM" ]; then
+              echo "::error::Prerelease number $NUM exceeds max $MAX_NUM for channel '$CHANNEL'."
+              exit 1
+            fi
+            PRE_OFFSET=$(( BASE_OFF + NUM ))
+          else
+            echo "::error::Unsupported prerelease tag '$TAG'. Use -alpha[.N], -beta[.N], or -rc[.N]."
+            exit 1
+          fi
+          VERSION_CODE=$(( BASE_CODE * 100 + PRE_OFFSET ))
+          if [ "$VERSION_CODE" -lt 1 ]; then
+            VERSION_CODE=1
+          fi
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          echo "version_code=${VERSION_CODE}" >> "$GITHUB_OUTPUT"
+          echo "is_prerelease=$([ -n "$PRERELEASE" ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+
+      - name: Install dependencies and verify checks
+        working-directory: mobile
+        run: |
+          bun install --frozen-lockfile
+          bun run typecheck
+          bunx vitest run
+
+      - name: Set Android versionCode and prebuild
+        working-directory: mobile
+        env:
+          CI: '1'
+          VERSION_CODE: ${{ steps.meta.outputs.version_code }}
+        run: |
+          node -e '
+            const fs = require("fs");
+            const cfg = JSON.parse(fs.readFileSync("app.json", "utf8"));
+            cfg.expo.android = cfg.expo.android || {};
+            cfg.expo.android.versionCode = Number(process.env.VERSION_CODE);
+            fs.writeFileSync("app.json", JSON.stringify(cfg, null, 2) + "\n");
+          '
+          bunx expo prebuild --platform android --clean --no-install
+
+      - name: Build release APK
+        working-directory: mobile/android
+        env:
+          ORG_GRADLE_PROJECT_reactNativeArchitectures: arm64-v8a,armeabi-v7a
+        run: ./gradlew assembleRelease --no-daemon
+
+      - name: Collect raw APK artifact
+        run: |
+          set -euo pipefail
+          RAW_APK="$(find mobile/android/app/build/outputs/apk/release -maxdepth 2 -name '*.apk' | head -n 1)"
+          if [ -z "$RAW_APK" ]; then
+            echo "::error::Release APK not found after assembleRelease."
+            exit 1
+          fi
+          mkdir -p raw-apk
+          cp "$RAW_APK" raw-apk/app-release.apk
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: raw-android-apk
+          path: raw-apk/app-release.apk
+          retention-days: 1
+
+  publish:
+    if: github.repository == '0x178F/hermes-connect'
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: production
+    permissions:
+      contents: write
+    steps:
+      - name: Verify signing secrets
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: |
+          if [ -z "$ANDROID_KEYSTORE_BASE64" ] || [ -z "$ANDROID_KEYSTORE_PASSWORD" ] || [ -z "$ANDROID_KEY_ALIAS" ]; then
+            echo "::error::Missing Android signing secrets in production environment."
+            exit 1
+          fi
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: raw-android-apk
+          path: raw-apk
+
+      - name: Align, sign, and verify APK
+        env:
+          TAG: ${{ needs.build.outputs.tag }}
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: |
+          set -euo pipefail
+          SDK_ROOT="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/usr/local/lib/android/sdk}}"
+          BUILD_TOOLS="$(printf '%s\n' "$SDK_ROOT"/build-tools/* | sort -V | tail -n 1)"
+
+          mkdir -p dist-release
+          KEYSTORE_PATH="$RUNNER_TEMP/release.p12"
+          (umask 077 && printf '%s' "$ANDROID_KEYSTORE_BASE64" | tr -d '[:space:]' | base64 -d > "$KEYSTORE_PATH")
+          chmod 600 "$KEYSTORE_PATH"
+
+          ALIGNED_APK="$RUNNER_TEMP/aligned.apk"
+          SIGNED_APK="dist-release/hermes-connect-${TAG}.apk"
+
+          "$BUILD_TOOLS/zipalign" -p -f 4 raw-apk/app-release.apk "$ALIGNED_APK"
+          "$BUILD_TOOLS/apksigner" sign \
+            --ks "$KEYSTORE_PATH" \
+            --ks-type PKCS12 \
+            --ks-key-alias "$ANDROID_KEY_ALIAS" \
+            --ks-pass env:ANDROID_KEYSTORE_PASSWORD \
+            --key-pass env:ANDROID_KEYSTORE_PASSWORD \
+            --out "$SIGNED_APK" \
+            "$ALIGNED_APK"
+          "$BUILD_TOOLS/apksigner" verify --verbose "$SIGNED_APK"
+
+          (cd dist-release && sha256sum "hermes-connect-${TAG}.apk" > SHA256SUMS.txt)
+          cat dist-release/SHA256SUMS.txt
+
+      - name: Cleanup keystore
+        if: always()
+        run: rm -f "$RUNNER_TEMP/release.p12" "$RUNNER_TEMP/aligned.apk"
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ needs.build.outputs.tag }}
+          IS_PRERELEASE: ${{ needs.build.outputs.is_prerelease }}
+          TARGET_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          APK_FILE="dist-release/hermes-connect-${TAG}.apk"
+          SUM_FILE="dist-release/SHA256SUMS.txt"
+          if gh release view "$TAG" -R "${GITHUB_REPOSITORY}" >/dev/null 2>&1; then
+            echo "::error::Release '$TAG' already exists; refusing to overwrite published release assets."
+            exit 1
+          fi
+          NOTES_FILE="$RUNNER_TEMP/release-notes.md"
+          printf '%s\n' \
+            "### Android APK" \
+            "Download \`hermes-connect-${TAG}.apk\` below and verify with \`SHA256SUMS.txt\`:" \
+            '```bash' \
+            'sha256sum -c SHA256SUMS.txt' \
+            '```' \
+            '' \
+            '### Host Gatekeeper Plugin' \
+            'Install or update the matching host plugin version:' \
+            '```bash' \
+            "curl -fsSL https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/${TAG}/install.sh | HERMES_CONNECT_REF=${TAG} bash" \
+            '```' > "$NOTES_FILE"
+          EXTRA_ARGS=()
+          if [ "$IS_PRERELEASE" = "true" ]; then
+            EXTRA_ARGS+=(--prerelease)
+          fi
+          gh release create "$TAG" "$APK_FILE" "$SUM_FILE" \
+            -R "${GITHUB_REPOSITORY}" \
+            --target "$TARGET_SHA" \
+            --title "Hermes Connect ${TAG}" \
+            --notes-file "$NOTES_FILE" \
+            --generate-notes \
+            "${EXTRA_ARGS[@]}"

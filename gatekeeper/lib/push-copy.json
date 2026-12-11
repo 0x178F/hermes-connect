@@ -1,0 +1,75 @@
+{
+  "tunnel_rotated": {
+    "body": {
+      "tr": "Bağlantı adresi güncellendi",
+      "en": "Connection address updated",
+      "de": "Verbindungsadresse aktualisiert",
+      "es": "Dirección de conexión actualizada",
+      "fr": "Adresse de connexion mise à jour"
+    }
+  },
+  "cron_done": {
+    "title": {
+      "tr": "Planlı iş bitti",
+      "en": "Scheduled job done",
+      "de": "Geplanter Auftrag abgeschlossen",
+      "es": "Tarea programada lista",
+      "fr": "Tâche planifiée terminée"
+    },
+    "body": {
+      "tr": "Rapor hazır",
+      "en": "The report is ready",
+      "de": "Der Bericht ist bereit",
+      "es": "El informe está listo",
+      "fr": "Le rapport est prêt"
+    }
+  },
+  "approval_needed": {
+    "title": {
+      "tr": "Onay bekliyor",
+      "en": "Needs your approval",
+      "de": "Freigabe erforderlich",
+      "es": "Requiere tu aprobación",
+      "fr": "Approbation requise"
+    },
+    "body": {
+      "tr": "Bir komutu çalıştırmadan önce onayını istiyor",
+      "en": "Wants to run a command; your approval is required",
+      "de": "Möchte einen Befehl ausführen und wartet auf deine Freigabe",
+      "es": "Quiere ejecutar un comando y necesita tu aprobación",
+      "fr": "Souhaite exécuter une commande avec votre approbation"
+    }
+  },
+  "question_needed": {
+    "title": {
+      "tr": "Sana bir sorum var",
+      "en": "Quick question",
+      "de": "Kurze Frage",
+      "es": "Pregunta rápida",
+      "fr": "Question rapide"
+    },
+    "body": {
+      "tr": "Hermes cevap bekliyor",
+      "en": "Hermes is waiting on your answer",
+      "de": "Hermes wartet auf deine Antwort",
+      "es": "Hermes espera tu respuesta",
+      "fr": "Hermes attend votre réponse"
+    }
+  },
+  "reply_ready": {
+    "title": {
+      "tr": "Cevabın hazır",
+      "en": "Reply's ready",
+      "de": "Antwort bereit",
+      "es": "Respuesta lista",
+      "fr": "Réponse prête"
+    },
+    "body": {
+      "tr": "Hermes Connect'te bekliyor",
+      "en": "Waiting in Hermes Connect",
+      "de": "Wartet in Hermes Connect",
+      "es": "Esperando en Hermes Connect",
+      "fr": "Disponible dans Hermes Connect"
+    }
+  }
+}

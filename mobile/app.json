@@ -1,0 +1,123 @@
+{
+  "expo": {
+    "name": "Hermes Connect",
+    "slug": "hermes-connect",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "scheme": "hermes",
+    "userInterfaceStyle": "automatic",
+    "splash": {
+      "image": "./assets/splash-icon.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#000000"
+    },
+    "ios": {
+      "supportsTablet": true,
+      "requireFullScreen": true,
+      "bundleIdentifier": "dev.hermesconnect.app",
+      "icon": "./assets/icon.png",
+      "infoPlist": {
+        "CFBundleDisplayName": "Hermes Connect",
+        "ITSAppUsesNonExemptEncryption": false,
+        "NSSupportsLiveActivities": true,
+        "UIBackgroundModes": [
+          "remote-notification"
+        ],
+        "NSLocalNetworkUsageDescription": "Hermes Connect connects to your local or Tailscale Hermes Gateway over WebSocket.",
+        "NSCameraUsageDescription": "Hermes Connect uses the camera to capture photos or scan the terminal QR pairing code.",
+        "NSPhotoLibraryUsageDescription": "Hermes Connect accesses your photo library so you can attach images to a conversation.",
+        "NSAppTransportSecurity": {
+          "NSAllowsLocalNetworking": true
+        }
+      },
+      "entitlements": {
+        "aps-environment": "production"
+      }
+    },
+    "android": {
+      "package": "dev.hermesconnect.app",
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/icon.png",
+        "backgroundColor": "#000000"
+      }
+    },
+    "plugins": [
+      "expo-router",
+      "expo-secure-store",
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/icon.png",
+          "color": "#FFFFFF",
+          "defaultChannel": "hermes-alerts"
+        }
+      ],
+      "expo-localization",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Hermes Connect accesses your photo library so you can attach images to a conversation.",
+          "cameraPermission": "Hermes Connect uses the camera to capture photos or scan the terminal QR pairing code.",
+          "microphonePermission": false
+        }
+      ],
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Hermes Connect uses the camera to capture photos or scan the terminal QR pairing code.",
+          "microphonePermission": false,
+          "recordAudioAndroid": false
+        }
+      ],
+      "./config-plugins/withHermesLiveActivity.js",
+      "./config-plugins/withHermesMediaInput.js",
+      "./config-plugins/withHermesPushDecrypt.js",
+      "./config-plugins/withHermesWatchApp.js",
+      [
+        "expo-audio",
+        {
+          "microphonePermission": false,
+          "recordAudioAndroid": false,
+          "enableBackgroundPlayback": false
+        }
+      ],
+      "expo-video"
+    ],
+    "updates": {
+      "enabled": false,
+      "checkAutomatically": "ON_LOAD",
+      "fallbackToCacheTimeout": 0
+    },
+    "runtimeVersion": "0.1.0",
+    "extra": {
+      "eas": {
+        "build": {
+          "experimental": {
+            "ios": {
+              "appExtensions": [
+                {
+                  "targetName": "HermesLiveActivity",
+                  "bundleIdentifier": "dev.hermesconnect.app.LiveActivity"
+                },
+                {
+                  "targetName": "HermesNotificationService",
+                  "bundleIdentifier": "dev.hermesconnect.app.NotificationService",
+                  "entitlements": {
+                    "keychain-access-groups": [
+                      "$(AppIdentifierPrefix)dev.hermesconnect.app.push"
+                    ]
+                  }
+                },
+                {
+                  "targetName": "HermesWatch",
+                  "bundleIdentifier": "dev.hermesconnect.app.watchkitapp"
+                }
+              ]
+            }
+          }
+        }
+      }
+    }
+  }
+}

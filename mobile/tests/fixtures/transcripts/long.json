@@ -1,0 +1,251 @@
+{
+  "kind": "transcript",
+  "category": "long",
+  "sessionId": "synthetic-long",
+  "title": "",
+  "isCronSession": false,
+  "trimmed": false,
+  "rowCount": 40,
+  "rows": [
+    {
+      "role": "user",
+      "text": "Question 1",
+      "row_id": 1,
+      "timestamp": 1795000001
+    },
+    {
+      "role": "assistant",
+      "text": "Answer 1",
+      "row_id": 2,
+      "timestamp": 1795000002
+    },
+    {
+      "role": "user",
+      "text": "Question 2",
+      "row_id": 3,
+      "timestamp": 1795000003
+    },
+    {
+      "role": "assistant",
+      "text": "Answer 2",
+      "row_id": 4,
+      "timestamp": 1795000004
+    },
+    {
+      "role": "user",
+      "text": "Question 3",
+      "row_id": 5,
+      "timestamp": 1795000005
+    },
+    {
+      "role": "assistant",
+      "text": "Answer 3",
+      "row_id": 6,
+      "timestamp": 1795000006
+    },
+    {
+      "role": "user",
+      "text": "Question 4",
+      "row_id": 7,
+      "timestamp": 1795000007
+    },
+    {
+      "role": "assistant",
+      "text": "Answer 4",
+      "row_id": 8,
+      "timestamp": 1795000008
+    },
+    {
+      "role": "user",
+      "text": "Question 5",
+      "row_id": 9,
+      "timestamp": 1795000009
+    },
+    {
+      "role": "assistant",
+      "text": "Answer 5",
+      "row_id": 10,
+      "timestamp": 1795000010
+    },
+    {
+      "role": "user",
+      "text": "Question 6",
+      "row_id": 11,
+      "timestamp": 1795000011
+    },
+    {
+      "role": "assistant",
+      "text": "Answer 6",
+      "row_id": 12,
+      "timestamp": 1795000012
+    },
+    {
+      "role": "user",
+      "text": "Question 7",
+      "row_id": 13,
+      "timestamp": 1795000013
+    },
+    {
+      "role": "assistant",
+      "text": "Answer 7",
+      "row_id": 14,
+      "timestamp": 1795000014
+    },
+    {
+      "role": "user",
+      "text": "Question 8",
+      "row_id": 15,
+      "timestamp": 1795000015
+    },
+    {
+      "role": "assistant",
+      "text": "Answer 8",
+      "row_id": 16,
+      "timestamp": 1795000016
+    },
+    {
+      "role": "user",
+      "text": "Question 9",
+      "row_id": 17,
+      "timestamp": 1795000017
+    },
+    {
+      "role": "assistant",
+      "text": "Answer 9",
+      "row_id": 18,
+      "timestamp": 1795000018
+    },
+    {
+      "role": "user",
+      "text": "Question 10",
+      "row_id": 19,
+      "timestamp": 1795000019
+    },
+    {
+      "role": "assistant",
+      "text": "Answer 10",
+      "row_id": 20,
+      "timestamp": 1795000020
+    },
+    {
+      "role": "user",
+      "text": "Question 11",
+      "row_id": 21,
+      "timestamp": 1795000021
+    },
+    {
+      "role": "assistant",
+      "text": "Answer 11",
+      "row_id": 22,
+      "timestamp": 1795000022
+    },
+    {
+      "role": "user",
+      "text": "Question 12",
+      "row_id": 23,
+      "timestamp": 1795000023
+    },
+    {
+      "role": "assistant",
+      "text": "Answer 12",
+      "row_id": 24,
+      "timestamp": 1795000024
+    },
+    {
+      "role": "user",
+      "text": "Question 13",
+      "row_id": 25,
+      "timestamp": 1795000025
+    },
+    {
+      "role": "assistant",
+      "text": "Answer 13",
+      "row_id": 26,
+      "timestamp": 1795000026
+    },
+    {
+      "role": "user",
+      "text": "Question 14",
+      "row_id": 27,
+      "timestamp": 1795000027
+    },
+    {
+      "role": "assistant",
+      "text": "Answer 14",
+      "row_id": 28,
+      "timestamp": 1795000028
+    },
+    {
+      "role": "user",
+      "text": "Question 15",
+      "row_id": 29,
+      "timestamp": 1795000029
+    },
+    {
+      "role": "assistant",
+      "text": "Answer 15",
+      "row_id": 30,
+      "timestamp": 1795000030
+    },
+    {
+      "role": "user",
+      "text": "Question 16",
+      "row_id": 31,
+      "timestamp": 1795000031
+    },
+    {
+      "role": "assistant",
+      "text": "Answer 16",
+      "row_id": 32,
+      "timestamp": 1795000032
+    },
+    {
+      "role": "user",
+      "text": "Question 17",
+      "row_id": 33,
+      "timestamp": 1795000033
+    },
+    {
+      "role": "assistant",
+      "text": "Answer 17",
+      "row_id": 34,
+      "timestamp": 1795000034
+    },
+    {
+      "role": "user",
+      "text": "Question 18",
+      "row_id": 35,
+      "timestamp": 1795000035
+    },
+    {
+      "role": "assistant",
+      "text": "Answer 18",
+      "row_id": 36,
+      "timestamp": 1795000036
+    },
+    {
+      "role": "user",
+      "text": "Question 19",
+      "row_id": 37,
+      "timestamp": 1795000037
+    },
+    {
+      "role": "assistant",
+      "text": "Answer 19",
+      "row_id": 38,
+      "timestamp": 1795000038
+    },
+    {
+      "role": "user",
+      "text": "Question 20",
+      "row_id": 39,
+      "timestamp": 1795000039
+    },
+    {
+      "role": "assistant",
+      "text": "Answer 20",
+      "row_id": 40,
+      "timestamp": 1795000040
+    }
+  ]
+}

@@ -1,0 +1,24 @@
+{
+  "kind": "transcript",
+  "category": "cron",
+  "sessionId": "synthetic-cron",
+  "title": "",
+  "isCronSession": true,
+  "trimmed": false,
+  "rowCount": 2,
+  "rows": [
+    {
+      "role": "user",
+      "text": "[IMPORTANT: You are running as a scheduled cron job. Trigger row.]",
+      "row_id": 1,
+      "timestamp": 1795000001
+    },
+    {
+      "role": "assistant",
+      "text": "Cron report ready.",
+      "row_id": 2,
+      "timestamp": 1795000002,
+      "reasoning": "Running scheduled check"
+    }
+  ]
+}

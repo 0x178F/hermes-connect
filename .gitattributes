@@ -1,0 +1,12 @@
+* text=auto eol=lf
+*.sh text eol=lf
+*.py text eol=lf
+*.mjs text eol=lf
+*.ts text eol=lf
+*.tsx text eol=lf
+*.swift text eol=lf
+*.png binary
+*.jpg binary
+*.webp binary
+mobile/bun.lock linguist-generated=true
+mobile/tests/fixtures/gateway-contracts.json linguist-generated=true

@@ -1,0 +1,43 @@
+{
+  "kind": "transcript",
+  "category": "late-flush",
+  "sessionId": "synthetic-late-flush",
+  "title": "",
+  "isCronSession": false,
+  "trimmed": false,
+  "rowCount": 5,
+  "rows": [
+    {
+      "role": "user",
+      "text": "First prompt",
+      "row_id": 1,
+      "timestamp": 1795000001
+    },
+    {
+      "role": "user",
+      "text": "Queued follow-up prompt",
+      "row_id": 2,
+      "timestamp": 1795000002
+    },
+    {
+      "role": "assistant",
+      "text": "",
+      "row_id": 3,
+      "timestamp": 1795000003,
+      "reasoning": "Running tool call"
+    },
+    {
+      "role": "tool",
+      "text": "",
+      "row_id": 4,
+      "timestamp": 1795000004,
+      "name": "web_search"
+    },
+    {
+      "role": "assistant",
+      "text": "Analysis complete",
+      "row_id": 5,
+      "timestamp": 1795000005
+    }
+  ]
+}

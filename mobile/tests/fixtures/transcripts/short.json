@@ -1,0 +1,23 @@
+{
+  "kind": "transcript",
+  "category": "short",
+  "sessionId": "synthetic-short",
+  "title": "",
+  "isCronSession": false,
+  "trimmed": false,
+  "rowCount": 2,
+  "rows": [
+    {
+      "role": "user",
+      "text": "Quick question",
+      "row_id": 1,
+      "timestamp": 1795000001
+    },
+    {
+      "role": "assistant",
+      "text": "Short reply.",
+      "row_id": 2,
+      "timestamp": 1795000002
+    }
+  ]
+}

@@ -1,0 +1,4 @@
+name: mobile-notify
+description: Push a notification to the paired phone when a regular chat turn finishes (phone offline); cron turns are handled by the hermes-mobile plugin
+events:
+  - agent:end

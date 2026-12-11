@@ -1,0 +1,52 @@
+name: Bug report
+description: Report a defect in the mobile app or host gatekeeper
+labels: [bug]
+body:
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Platform
+      options:
+        - iOS
+        - Android
+        - Host gatekeeper (macOS)
+        - Host gatekeeper (Linux)
+        - Host gatekeeper (Windows)
+    validations:
+      required: true
+  - type: input
+    id: app-version
+    attributes:
+      label: App / plugin version
+      placeholder: e.g. App 0.1.0, host plugin 1.0.0
+    validations:
+      required: true
+  - type: input
+    id: os-version
+    attributes:
+      label: OS and Hermes Agent version
+      placeholder: e.g. iOS 18.4, Hermes Agent 0.21.6
+    validations:
+      required: true
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: Describe the actual behavior and what you expected instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. ...
+        2. ...
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Relevant logs (optional)
+      description: Redact any tokens, private keys, host URLs, or personal data before pasting.
+      render: text
