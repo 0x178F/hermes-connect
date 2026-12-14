@@ -65,6 +65,8 @@ export const en = {
     noChatsSubtitle: 'New chats will appear here',
     noReportsTitle: 'No reports yet',
     noReportsSubtitle: 'Scheduled cron reports will appear here',
+    cronRuns_one: '{{count}} run',
+    cronRuns: '{{count}} runs',
     settingsTitle: 'Settings',
     actionRename: 'Rename',
     actionPin: 'Pin',

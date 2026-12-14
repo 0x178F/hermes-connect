@@ -67,6 +67,8 @@ export const fr = {
     noChatsSubtitle: 'Les nouvelles discussions apparaîtront ici',
     noReportsTitle: 'Aucun rapport',
     noReportsSubtitle: 'Les rapports planifiés apparaîtront ici',
+    cronRuns_one: '{{count}} exécution',
+    cronRuns: '{{count}} exécutions',
     settingsTitle: 'Réglages',
     actionRename: 'Renommer',
     actionPin: 'Épingler',

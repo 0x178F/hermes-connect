@@ -67,6 +67,8 @@ export const es = {
     noChatsSubtitle: 'Los nuevos chats aparecerán aquí',
     noReportsTitle: 'Aún no hay informes',
     noReportsSubtitle: 'Los informes programados aparecerán aquí',
+    cronRuns_one: '{{count}} ejecución',
+    cronRuns: '{{count}} ejecuciones',
     settingsTitle: 'Ajustes',
     actionRename: 'Renombrar',
     actionPin: 'Fijar',

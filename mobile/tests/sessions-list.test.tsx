@@ -7,6 +7,7 @@ import { DrawerSidebar } from '@/components/chat/DrawerSidebar'
 import type { HermesGatewayClient } from '@/core/gateway/client'
 import { GatewayProvider } from '@/runtime/GatewayProvider'
 import type { ConnectionState, GatewayEvent, SessionListParams, SessionListResult, SessionListRow } from '@/core/gateway/protocol'
+import type { CronJobRow } from '@/core/gateway/sessionRows'
 import { useChatStore } from '@/store/useChatStore'
 import { useSessionsStore } from '@/store/useSessionsStore'
 import { useSettingsStore } from '@/store/useSettingsStore'
@@ -42,7 +43,12 @@ vi.mock('expo-linear-gradient', () => ({ LinearGradient: 'LinearGradient' }))
 vi.mock('expo-glass-effect', () => ({ GlassView: 'GlassView' }))
 vi.mock('expo-haptics', () => ({ impactAsync: async () => {}, selectionAsync: async () => {}, ImpactFeedbackStyle: { Light: 'light' } }))
 vi.mock('expo-router', () => ({ useRouter: () => ({}) }))
-vi.mock('@/core/i18n', () => ({ useTranslation: () => ({ t: (key: string) => key }) }))
+vi.mock('@/core/i18n', () => ({
+  // Keys come back verbatim; interpolation values ride along so a count can be asserted.
+  useTranslation: () => ({
+    t: (key: string, params?: Record<string, unknown>) => (params ? `${key} ${JSON.stringify(params)}` : key),
+  }),
+}))
 vi.mock('expo-notifications', () => ({ scheduleNotificationAsync }))
 vi.mock('@/core/gateway/tunnelRecovery', () => ({ pollRendezvous: vi.fn(async () => {}) }))
 vi.mock('@/core/storage/mmkvStorage', () => ({
@@ -292,6 +298,98 @@ it('relies solely on remote push and never schedules local notifications for cro
   expect(scheduleNotificationAsync).not.toHaveBeenCalled()
 })
 
+it('lists the cron jobs first and one job\'s reports after entering it', async () => {
+  const nowSec = Math.floor(Date.now() / 1000)
+  // A scheduler-shaped stamp for a run that started `minutesAgo` (the day is fixed; only the shape matters).
+  const stamp = (minutesAgo: number) => {
+    const total = 9 * 60 - minutesAgo
+    return `Dec 14 ${String(Math.floor(total / 60)).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`
+  }
+  const run = (job: string, minutesAgo: number): SessionListRow => ({
+    id: `${job}-${minutesAgo}`,
+    source: 'cron',
+    title: `${job} · ${stamp(minutesAgo)}`,
+    message_count: 2,
+    started_at: nowSec - minutesAgo * 60,
+    last_active_at: nowSec - minutesAgo * 60,
+  })
+  // The feed arrives with the older job first and each job's runs oldest first.
+  const jobA = [4, 3, 2, 1, 0].map(n => run('job-a', n))
+  const feed = [run('job-b', 60), ...jobA]
+  lists(({ scope }) => ({ sessions: scope === 'stored' ? feed : [] }))
+  await mount()
+  const list = () => root.container.queryAll(node => node.type === 'SectionList')[0]!
+  const cronPill = root.container.queryAll(node =>
+    node.type === 'Text' && String(node.children) === 'drawer.reportsPill')[0]!.parent!
+  await act(async () => cronPill.props.onPress())
+
+  type Item = SessionListRow | CronJobRow
+  const sections = () => list().props.sections as Array<{ data: Item[] }>
+  const items = () => sections().flatMap(section => section.data)
+  const reportIds = () => items().map(item => (item as SessionListRow).id)
+  const jobList = [{ kind: 'job', job: 'job-a', count: 5 }, { kind: 'job', job: 'job-b', count: 1 }]
+  // Draws the row the list shows at `index` right now, so every press goes through the current row's own wiring.
+  const drawRow = async (index: number) => {
+    const rowRoot = createRoot()
+    await act(async () => rowRoot.render(list().props.renderItem({ item: items()[index], section: sections()[0] })))
+    const button = rowRoot.container.queryAll(node => node.type === 'Pressable')[0]!
+    const texts = rowRoot.container.queryAll(node => node.type === 'Text').map(node => String(node.children))
+    return { button, texts, close: () => act(async () => rowRoot.unmount()) }
+  }
+  const pressJob = async () => {
+    const row = await drawRow(0)
+    const label = row.button.props.accessibilityLabel as string
+    expect(row.button.props.accessibilityRole).toBe('button')
+    await act(async () => row.button.props.onPress())
+    await row.close()
+    return label
+  }
+
+  // Level one shows only the jobs, each with its run count; no report rows.
+  expect(items()).toEqual(jobList)
+  const jobLine = await drawRow(0)
+  expect(jobLine.texts).toEqual(['job-a', '5'])
+  await jobLine.close()
+  expect(await pressJob()).toBe('job-a, drawer.cronRuns {"count":5}')
+  expect(reportIds()).toEqual(['job-a-0', 'job-a-1', 'job-a-2', 'job-a-3', 'job-a-4'])
+
+  // A report line shows only its stamp, not the repeated job name.
+  const reportLine = await drawRow(0)
+  expect(reportLine.texts).toEqual([stamp(0)])
+  await reportLine.close()
+  const title = root.container.queryAll(node => node.type === 'Text' && String(node.children) === 'job-a')[0]
+  expect(title).toBeDefined()
+
+  // The back control returns to the job list.
+  const back = root.container.queryAll(node =>
+    node.type === 'Text' && String(node.children) === 'drawer.reportsPill')[0]!.parent!
+  expect(back.type).toBe('Pressable')
+  await act(async () => back.props.onPress())
+  expect(items()).toEqual(jobList)
+
+  // A job opened and then emptied falls back to the job list and stays there when the job returns.
+  await pressJob()
+  expect(reportIds()).toEqual(['job-a-0', 'job-a-1', 'job-a-2', 'job-a-3', 'job-a-4'])
+  lists(({ scope }) => ({ sessions: scope === 'stored' ? [run('job-b', 60)] : [] }))
+  await act(async () => emit('cron.changed'))
+  expect(items()).toEqual([{ kind: 'job', job: 'job-b', count: 1 }])
+  const jobListAfter = [{ kind: 'job', job: 'job-a', count: 1 }, { kind: 'job', job: 'job-b', count: 1 }]
+  lists(({ scope }) => ({ sessions: scope === 'stored' ? [run('job-b', 60), run('job-a', 0)] : [] }))
+  await act(async () => emit('cron.changed'))
+  expect(items()).toEqual(jobListAfter)
+
+  // Another profile starts at the job list even when the switch happened with the drawer closed.
+  await pressJob()
+  expect(reportIds()).toEqual(['job-a-0'])
+  const drawer = (visible: boolean) => (
+    <GatewayProvider><DrawerSidebar visible={visible} onClose={() => {}} /></GatewayProvider>
+  )
+  await act(async () => root.render(drawer(false)))
+  await act(async () => useSettingsStore.setState({ profile: 'other' }))
+  await act(async () => root.render(drawer(true)))
+  expect(items()).toEqual(jobListAfter)
+})
+
 it('shows stored chats alongside live chats and loads older chats at the end of the drawer', async () => {
   lists(({ scope, cursor }) => {
     if (scope !== 'stored') return { sessions: [{ id: 'live', title: 'Live chat' }] }
@@ -480,7 +578,7 @@ it('shows background live badges for the open chat with activeWorkers and other 
   await mount()
   const sectionList = root.container.queryAll(node => node.type === 'SectionList')[0]!
   const badgeFor = (id: string) => {
-    const row = sectionList.props.renderItem({ item: { id } })
+    const row = sectionList.props.renderItem({ item: { id }, section: { key: 'today', title: 'Today', data: [] } })
     return row.props.liveState
   }
   expect(badgeFor('open-chat')).toBe('background')
