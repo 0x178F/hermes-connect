@@ -197,6 +197,7 @@ export const tr = {
     effortMax: 'Maks',
     effortUltra: 'Ultra',
     noResults: 'Eşleşen model bulunamadı',
+    refreshFailed: 'Model listesi yenilenemedi. Bağlantıyı kontrol et.',
   },
   settings: {
     insecureHttpWarning:

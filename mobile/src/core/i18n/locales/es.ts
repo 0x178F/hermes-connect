@@ -197,6 +197,7 @@ export const es = {
     effortMax: 'Máx',
     effortUltra: 'Ultra',
     noResults: 'No se encontraron modelos',
+    refreshFailed: 'No se pudo actualizar la lista de modelos. Comprueba la conexión.',
   },
   settings: {
     insecureHttpWarning:
