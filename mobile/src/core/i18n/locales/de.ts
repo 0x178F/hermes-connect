@@ -197,6 +197,7 @@ export const de = {
     effortMax: 'Max',
     effortUltra: 'Ultra',
     noResults: 'Keine passenden Modelle gefunden',
+    refreshFailed: 'Modellliste konnte nicht aktualisiert werden. Verbindung prüfen.',
   },
   settings: {
     insecureHttpWarning:

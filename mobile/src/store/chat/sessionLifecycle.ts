@@ -288,7 +288,7 @@ export function createSessionLifecycle({
         })
     }
     if (get().modelInventory.length === 0) {
-      void get().refreshModelInventory(client, profile)
+      void get().refreshModelInventory(client, profile).catch(() => {})
     }
     // A fresh session can now receive what was queued while offline.
     if (!options?.skipOutboxFlush && get().outbox.length > 0) {
@@ -915,7 +915,7 @@ export function createSessionLifecycle({
       void get().flushApprovalIntents(client, { sessionIds: hydratedIds }).catch(() => {})
     }
     if (get().modelInventory.length === 0) {
-      void get().refreshModelInventory(client, profile)
+      void get().refreshModelInventory(client, profile).catch(() => {})
     }
   },
 
