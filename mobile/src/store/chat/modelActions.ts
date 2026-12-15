@@ -1,4 +1,6 @@
-import type { ReasoningEffort } from '@/core/gateway/protocol'
+import {
+  type ReasoningEffort,
+} from '@/core/gateway/protocol'
 import type { HermesGatewayClient } from '@/core/gateway/client'
 import { newRequestId } from '@/core/utils'
 import { translate } from '@/core/i18n/translate'
@@ -6,6 +8,7 @@ import {
   TIER_SUFFIX_RE,
   groupProviderModels,
   pickModelForEffort,
+  tieredEffortFor,
 } from '../models'
 import {
   holdOutboxFlush,
@@ -14,15 +17,6 @@ import {
 } from './shared'
 import type { ChatState } from '../useChatStore'
 import { getSessionScopeVersion } from './sessionLifecycle'
-
-export function inferEffortFromModelName(
-  model?: string | null,
-): ReasoningEffort | null {
-  if (!model) return null
-  const m = model.trim().match(TIER_SUFFIX_RE)
-  if (!m || !m[2]) return null
-  return m[2].toLowerCase() as ReasoningEffort
-}
 
 export let lastOptimisticModelUpdateAt = 0
 // Monotonic refresh request id: only the latest-started inventory refresh may
@@ -230,7 +224,11 @@ export function createModelActions({ get, set }: ChatApi): ModelActions {
     if (client.connectionState !== 'open') return false
     const scopeVersion = getSessionScopeVersion()
     lastOptimisticModelUpdateAt = Date.now()
-    const inferredEffort = inferEffortFromModelName(model)
+    const inferredEffort = tieredEffortFor(
+      model,
+      provider ?? get().sessionInfo?.provider,
+      get().modelInventory,
+    )
     // Snapshot for rollback: if the RPC fails we must restore the header the
     // user actually has, not keep advertising the optimistic one.
     let prevInfo = get().sessionInfo
@@ -259,7 +257,12 @@ export function createModelActions({ get, set }: ChatApi): ModelActions {
         startedFresh = true
         if (scopeVersion !== getSessionScopeVersion() || get().activeSessionId !== sid || get().isSwitchingSession) return false
         prevInfo = get().sessionInfo
-        prevEffort = inferEffortFromModelName(prevInfo?.model) ?? prevEffort
+        prevEffort =
+          tieredEffortFor(
+            prevInfo?.model,
+            prevInfo?.provider,
+            get().modelInventory,
+          ) ?? prevEffort
         set((state) => ({
           reasoningEffort: inferredEffort ?? state.reasoningEffort,
           sessionInfo: {

@@ -1,7 +1,3 @@
-import {
-  isReasoningEffort,
-  type ReasoningEffort,
-} from '@/core/gateway/protocol'
 import { settleMessages, type ActiveToolCall } from '@/store/transcript'
 import { translate } from '@/core/i18n/translate'
 import {
@@ -10,10 +6,8 @@ import {
   newStreamBubble,
   type ChatApi,
 } from './shared'
-import {
-  inferEffortFromModelName,
-  lastOptimisticModelUpdateAt,
-} from './modelActions'
+import { lastOptimisticModelUpdateAt } from './modelActions'
+import { resolveSessionEffort } from '../models'
 import { reduceTranscript } from './reduceTranscript'
 import {
   acceptStreamDelta,
@@ -646,16 +640,15 @@ export function createGatewayEventActions({
           const nextProvider = isOptimisticWindow
             ? (state.sessionInfo?.provider ?? payload.provider)
             : (payload.provider ?? state.sessionInfo?.provider)
-          const modelSuffixEffort = inferEffortFromModelName(nextModel)
-          const rawEffort = (payload.reasoning_effort || '').toLowerCase()
-          const payloadEffort: ReasoningEffort | null = isReasoningEffort(
-            rawEffort,
-          )
-            ? rawEffort
-            : null
           const resolvedEffort = isOptimisticWindow
             ? state.reasoningEffort
-            : (modelSuffixEffort ?? payloadEffort ?? state.reasoningEffort)
+            : resolveSessionEffort(
+                nextModel,
+                nextProvider,
+                payload.reasoning_effort,
+                state.modelInventory,
+                state.reasoningEffort,
+              )
           const needsMessageSettle =
             settledIdle &&
             (state.isStreaming ||

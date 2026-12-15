@@ -3,6 +3,7 @@
 
 import {
   REASONING_EFFORTS,
+  isReasoningEffort,
   type ModelOptionProvider,
   type ReasoningEffort,
 } from '@/core/gateway/protocol'
@@ -230,4 +231,65 @@ export function getModelCapabilities(
     supportsReasoning,
     availableEfforts,
   }
+}
+
+/** True only when `model` is one of SEVERAL reasoning-tier variants of a family
+ * in the live inventory (e.g. gpt-5.6-luna-{low,medium,high}). A product name
+ * that merely ends in a tier word — "qwen4-max", "glm-5.3-max" — has no sibling
+ * variants, so its suffix is part of the name, NOT an effort selection. For
+ * those the server-reported reasoning_effort is authoritative; guessing "max"
+ * from the name overwrites the user's pick on every session.info push. */
+export function isTieredVariantModel(
+  model: string | null | undefined,
+  providerSlug: string | null | undefined,
+  inventory: ModelOptionProvider[],
+): boolean {
+  const raw = (model ?? '').trim()
+  if (!raw || !TIER_SUFFIX_RE.test(raw)) return false
+  const { family } = resolveModelFamily(raw, providerSlug, inventory)
+  return Boolean(family?.isTieredFamily)
+}
+
+/** Suffix-based effort guess. Only meaningful for genuine tier variants —
+ * callers must gate on isTieredVariantModel / tieredEffortFor first. */
+export function inferEffortFromModelName(
+  model: string | null | undefined,
+): ReasoningEffort | null {
+  const match = (model ?? '').trim().match(TIER_SUFFIX_RE)
+  const suffix = match?.[2]?.toLowerCase()
+  return suffix &&
+    REASONING_EFFORTS.includes(suffix as (typeof REASONING_EFFORTS)[number])
+    ? (suffix as ReasoningEffort)
+    : null
+}
+
+/** Effort encoded in the model name, but ONLY for a genuine tier variant
+ * (>=2 sibling tiers in the live catalog). Product names like "qwen4-max"
+ * yield null so the server-reported effort stays authoritative. Single source
+ * of the gated-suffix rule shared by every effort call-site. */
+export function tieredEffortFor(
+  model: string | null | undefined,
+  providerSlug: string | null | undefined,
+  inventory: ModelOptionProvider[],
+): ReasoningEffort | null {
+  return isTieredVariantModel(model, providerSlug, inventory)
+    ? inferEffortFromModelName(model)
+    : null
+}
+
+/** Effort to show for the session's current model. Genuine tier variants
+ * encode the tier in their name (the picker's contract); every other model
+ * defers to the server-reported reasoning_effort, then the previous state.
+ * Never let a product-name suffix ("qwen4-max") overwrite the user's pick. */
+export function resolveSessionEffort(
+  model: string | null | undefined,
+  providerSlug: string | null | undefined,
+  serverEffort: string | null | undefined,
+  inventory: ModelOptionProvider[],
+  fallback: ReasoningEffort,
+): ReasoningEffort {
+  const tiered = tieredEffortFor(model, providerSlug, inventory)
+  if (tiered) return tiered
+  const raw = typeof serverEffort === 'string' ? serverEffort.trim().toLowerCase() : ''
+  return isReasoningEffort(raw) ? raw : fallback
 }
