@@ -24,7 +24,10 @@ import {
   getPromptSettledSeq,
   getSessionSettledSeq,
 } from './gatewayEvents'
-import { inferEffortFromModelName, switchSessionModel } from './modelActions'
+import {
+  switchSessionModel,
+} from './modelActions'
+import { resolveSessionEffort, tieredEffortFor } from '../models'
 import {
   imageEchoKey,
   reapplyImageEchoes,
@@ -220,13 +223,28 @@ export function createSessionLifecycle({
     const initialInfo = shouldApplyMainModel
       ? { ...info, model: mainModel, provider: mainModelProvider }
       : info
-    const inferred = inferEffortFromModelName(initialInfo?.model)
-    set((state) => ({
+    const inventory = get().modelInventory
+    const tieredEffort = tieredEffortFor(
+      initialInfo?.model,
+      initialInfo?.provider,
+      inventory,
+    )
+    const resolvedEffort = resolveSessionEffort(
+      initialInfo?.model,
+      initialInfo?.provider,
+      // When overriding to the persisted mainModel, the create-session's effort
+      // belongs to a DIFFERENT model — don't trust it; keep the user's pick
+      // (tiered mainModels still resolve their tier from the name).
+      shouldApplyMainModel ? null : initialInfo?.reasoning_effort,
+      inventory,
+      prevEffort,
+    )
+    set(() => ({
       activeSessionId: res.session_id,
       storedSessionId: res.stored_session_id,
       sessionTitle: translate('chat.newChat'),
       isCronSession: false,
-      reasoningEffort: inferred ?? state.reasoningEffort,
+      reasoningEffort: resolvedEffort,
       messages: mapTranscriptToMessages(res.messages ?? [], false),
       rawMessageCount: res.message_count ?? 0,
       transcriptBytesHint: null,
@@ -280,8 +298,16 @@ export function createSessionLifecycle({
                 model: info?.model,
                 provider: info?.provider,
               },
-              ...(inferred != null && state.reasoningEffort === inferred
-                ? { reasoningEffort: inferEffortFromModelName(info?.model) ?? prevEffort }
+              ...(tieredEffort != null && state.reasoningEffort === tieredEffort
+                ? {
+                    reasoningEffort: resolveSessionEffort(
+                      info?.model,
+                      info?.provider,
+                      info?.reasoning_effort,
+                      inventory,
+                      prevEffort,
+                    ),
+                  }
                 : {}),
             }
           })
@@ -767,7 +793,13 @@ export function createSessionLifecycle({
       promptGeneration !== undefined
         ? { ...(baseSessionInfo ?? {}), execution_generation: promptGeneration }
         : baseSessionInfo
-    const inferred = inferEffortFromModelName(sessionInfo?.model)
+    const resolvedEffort = resolveSessionEffort(
+      sessionInfo?.model,
+      sessionInfo?.provider,
+      sessionInfo?.reasoning_effort,
+      get().modelInventory,
+      get().reasoningEffort,
+    )
     const nextTitle =
       titleHint ?? res.info?.title ?? res.title ?? get().sessionTitle
     const serverContextTokens =
@@ -851,7 +883,7 @@ export function createSessionLifecycle({
         sessionTitle: nextTitle,
         isCronSession: resolvedIsCron,
         sessionInfo,
-        reasoningEffort: inferred ?? state.reasoningEffort,
+        reasoningEffort: resolvedEffort,
         messages: mapped,
         rawMessageCount: nextRawCount,
         transcriptBytesHint: nextBytesHint,
