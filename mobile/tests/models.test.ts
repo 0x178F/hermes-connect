@@ -243,6 +243,49 @@ describe('model inventory keeps switchable providers', () => {
   })
 })
 
+describe('model inventory refresh ordering and failure surfacing', () => {
+  beforeEach(() => {
+    useChatStore.setState(useChatStore.getInitialState())
+  })
+
+  it('drops a late stale response when a newer refresh already resolved', async () => {
+    let resolveOlder: (v: unknown) => void = () => {}
+    let resolveNewer: (v: unknown) => void = () => {}
+    const older = new Promise((r) => { resolveOlder = r })
+    const newer = new Promise((r) => { resolveNewer = r })
+    let calls = 0
+    const stubClient = {
+      connectionState: 'open',
+      call: () => (calls++ === 0 ? older : newer),
+    } as unknown as HermesGatewayClient
+    const stale = { providers: [
+      { slug: 'provider-a', name: 'Provider A', is_current: true, authenticated: true, models: ['m1'] },
+    ] }
+    const fresh = { providers: [
+      { slug: 'provider-a', name: 'Provider A', is_current: true, authenticated: true, models: ['m1'] },
+      { slug: 'provider-b', name: 'Provider B', is_current: false, authenticated: true, models: ['m2'] },
+    ] }
+    // Older cached refresh starts first; newer live refresh starts second.
+    const olderCall = useChatStore.getState().refreshModelInventory(stubClient, 'default', false)
+    const newerCall = useChatStore.getState().refreshModelInventory(stubClient, 'default', true)
+    // The newer live refresh resolves first with the full catalog...
+    resolveNewer(fresh)
+    await newerCall
+    // ...then the older cached response arrives late with a stale subset.
+    resolveOlder(stale)
+    await olderCall
+    expect(useChatStore.getState().modelInventory.map((p) => p.slug)).toEqual(['provider-a', 'provider-b'])
+  })
+
+  it('propagates a model.options failure instead of swallowing it', async () => {
+    const stubClient = {
+      connectionState: 'open',
+      call: async () => { throw new Error('rpc down') },
+    } as unknown as HermesGatewayClient
+    await expect(useChatStore.getState().refreshModelInventory(stubClient)).rejects.toThrow('rpc down')
+  })
+})
+
 describe('model actions surface failures and roll back cleanly', () => {
   beforeEach(() => {
     useChatStore.setState(useChatStore.getInitialState())

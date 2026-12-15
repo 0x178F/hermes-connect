@@ -721,7 +721,7 @@ export interface RpcMethodMap {
     result: { value?: unknown }
   }
   'model.options': {
-    params: { session_id?: string | null; profile?: string | null }
+    params: { session_id?: string | null; profile?: string | null; refresh?: boolean }
     result: ModelOptionsResult
   }
   'profiles.list': {

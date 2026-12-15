@@ -493,7 +493,7 @@ export function ChatScreen({ isFocused = true }: { isFocused?: boolean } = {}) {
 
   useEffect(() => {
     if (connectionState === 'open' && modelInventory.length === 0) {
-      void refreshModelInventory(client, profile)
+      void refreshModelInventory(client, profile).catch(() => {})
     }
   }, [
     client,

@@ -195,6 +195,7 @@ export const en = {
     effortMax: 'Max',
     effortUltra: 'Ultra',
     noResults: 'No matching models found',
+    refreshFailed: 'Could not refresh the model list. Check the connection.',
   },
   settings: {
     insecureHttpWarning:

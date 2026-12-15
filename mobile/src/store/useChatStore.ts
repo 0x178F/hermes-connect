@@ -102,6 +102,7 @@ export interface ChatState {
   refreshModelInventory: (
     client: HermesGatewayClient,
     profile?: string,
+    refresh?: boolean,
   ) => Promise<ModelOptionProvider[]>
   setReasoningEffort: (
     client: HermesGatewayClient,

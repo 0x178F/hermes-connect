@@ -8,6 +8,7 @@ vi.mock('react-native', async () => {
   const { createElement } = await import('react')
   return {
     ActivityIndicator: 'ActivityIndicator',
+    RefreshControl: 'RefreshControl',
     Pressable: ({
       children,
       ...props
@@ -217,5 +218,49 @@ describe('ModelPickerModal', () => {
       'provider-a',
     )
     expect(onClose).toHaveBeenCalledTimes(1)
+  })
+
+  it('requests a live catalog refresh on open and on pull-to-refresh', async () => {
+    await act(async () => root.render(<ModelPickerModal visible onClose={vi.fn()} />))
+    const refresh = useChatStore.getState().refreshModelInventory
+    // Opening the picker asks the server for live data (third arg true) so the
+    // cached curated fallback cannot strand the list at a stale subset.
+    expect(refresh).toHaveBeenCalledWith(gateway.client, 'default', true)
+
+    // Pull-to-refresh re-requests live data through the list's refreshControl.
+    const scroll = root.container.queryAll(
+      (node) => node.type === 'ScrollView' && node.props.refreshControl,
+    )[0]!
+    const control = scroll.props.refreshControl
+    expect(control).toBeTruthy()
+    await act(async () => {
+      control.props.onRefresh()
+    })
+    expect(refresh).toHaveBeenCalledTimes(2)
+    expect(refresh).toHaveBeenLastCalledWith(gateway.client, 'default', true)
+  })
+
+  it('shows a visible error when pull-to-refresh fails', async () => {
+    const refresh = useChatStore.getState().refreshModelInventory as ReturnType<typeof vi.fn>
+    refresh.mockRejectedValue(new Error('rpc down'))
+    await act(async () => root.render(<ModelPickerModal visible onClose={vi.fn()} />))
+    const controlOf = () =>
+      root.container.queryAll(
+        (node) => node.type === 'ScrollView' && node.props.refreshControl,
+      )[0]!.props.refreshControl
+    await act(async () => {
+      controlOf().props.onRefresh()
+    })
+    // A failed pull surfaces a visible error instead of silently keeping the stale list.
+    expect(
+      root.container.queryAll(
+        (node) =>
+          node.type === 'Text' &&
+          node.children.some(
+            (c) => typeof c === 'string' && c.startsWith('modelPicker.refreshFailed'),
+          ),
+      ).length,
+    ).toBeGreaterThan(0)
+    expect(controlOf().props.refreshing).toBe(false)
   })
 })

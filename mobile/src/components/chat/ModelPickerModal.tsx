@@ -2,6 +2,7 @@ import { type ComponentRef, memo, useEffect, useMemo, useRef, useState } from 'r
 import {
   ActivityIndicator,
   Pressable,
+  RefreshControl,
   ScrollView,
   StyleSheet,
   Text,
@@ -82,11 +83,25 @@ export const ModelPickerModal = memo(function ModelPickerModal({
   const [selectedTab, setSelectedTab] = useState<string>(ALL_PROVIDERS_TAB)
   const [search, setSearch] = useState('')
   const [searchOpen, setSearchOpen] = useState(false)
+  const [refreshing, setRefreshing] = useState(false)
+  const [refreshError, setRefreshError] = useState(false)
   const listRef = useRef<ComponentRef<typeof ScrollView>>(null)
 
   useEffect(() => {
     listRef.current?.scrollTo?.({ y: 0, animated: false })
   }, [selectedTab, search, visible])
+
+  // Pull-to-refresh re-fetches the live catalog (refresh:true). The cached
+  // picker path can serve a stale curated fallback, so an explicit pull always
+  // asks the server for live data.
+  const handleRefresh = () => {
+    if (connectionState !== 'open' || refreshing) return
+    setRefreshing(true)
+    setRefreshError(false)
+    void refreshModelInventory(client, profile, true)
+      .catch(() => setRefreshError(true))
+      .finally(() => setRefreshing(false))
+  }
 
   useEffect(() => {
     if (!visible) {
@@ -95,7 +110,9 @@ export const ModelPickerModal = memo(function ModelPickerModal({
       return
     }
     if (connectionState !== 'open') return
-    void refreshModelInventory(client, profile).catch(() => {})
+    // Live refresh on open: the cached list paints instantly from the store,
+    // then updates when the live catalog arrives (stale-while-revalidate).
+    void refreshModelInventory(client, profile, true).catch(() => {})
   }, [client, connectionState, profile, refreshModelInventory, visible])
 
   const allGroupedItems = useMemo(() => {
@@ -362,7 +379,17 @@ export const ModelPickerModal = memo(function ModelPickerModal({
         contentContainerStyle={styles.listContent}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={handleRefresh}
+            tintColor={colors.textSecondary}
+          />
+        }
       >
+        {refreshError ? (
+          <Text style={styles.refreshError}>{t('modelPicker.refreshFailed')}</Text>
+        ) : null}
         {!search.trim() && providers.length === 0 ? (
           <Text style={styles.emptyInventory}>{t('modelPicker.emptyInventory')}</Text>
         ) : null}
@@ -576,6 +603,12 @@ function createStyles(colors: ThemePalette) {
       color: colors.textMuted,
       textAlign: 'center',
       paddingVertical: 24,
+    },
+    refreshError: {
+      ...typography.body,
+      color: colors.danger,
+      textAlign: 'center',
+      paddingVertical: 8,
     },
     emptyInventory: {
       ...typography.bodyMedium,

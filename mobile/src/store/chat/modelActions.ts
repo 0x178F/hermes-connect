@@ -25,6 +25,9 @@ export function inferEffortFromModelName(
 }
 
 export let lastOptimisticModelUpdateAt = 0
+// Monotonic refresh request id: only the latest-started inventory refresh may
+// write the catalog, so a slower older response cannot overwrite a newer one.
+let inventoryRequestSeq = 0
 
 export function resetOptimisticModelUpdate() {
   lastOptimisticModelUpdateAt = 0
@@ -88,31 +91,35 @@ type ModelActions = Pick<
 
 export function createModelActions({ get, set }: ChatApi): ModelActions {
   return {
-  refreshModelInventory: async (client, profile = 'default') => {
+  refreshModelInventory: async (client, profile = 'default', refresh = false) => {
     if (client.connectionState !== 'open') return get().modelInventory
     const scopeVersion = getSessionScopeVersion()
-    try {
-      // session_id must be absent (not null) when no session is live; there is
-      // no canonical getter for 'provider', so the inventory comes from model.options.
-      const optsRes = await client.call('model.options', {
-        ...(get().activeSessionId ? { session_id: get().activeSessionId } : {}),
-        profile,
-      })
-      if (scopeVersion !== getSessionScopeVersion()) return get().modelInventory
-      const allOpts = optsRes.providers ?? []
-      // Core's own picker lists authenticated-but-not-current providers as
-      // switchable; only explicitly unauthenticated ones are hidden. Wire
-      // rows key providers by name, so slug is synthesized here as the
-      // app-side tab key instead of expecting it from the core.
-      const configured = allOpts
-        .filter((p) => p.is_current || p.authenticated !== false)
-        .sort((a, b) => (b.is_current ? 1 : 0) - (a.is_current ? 1 : 0))
-        .map((p) => ({ ...p, slug: p.slug ?? p.name }))
-      set({ modelInventory: configured })
-      return configured
-    } catch {
-      return get().modelInventory
-    }
+    const requestSeq = ++inventoryRequestSeq
+    // session_id must be absent (not null) when no session is live; there is
+    // no canonical getter for 'provider', so the inventory comes from model.options.
+    // refresh:true forces a live catalog fetch server-side. The non-blocking
+    // cached path can serve a stale curated fallback when the credential
+    // fingerprint churns, so the picker asks for live data on open and on pull.
+    const optsRes = await client.call('model.options', {
+      ...(get().activeSessionId ? { session_id: get().activeSessionId } : {}),
+      profile,
+      ...(refresh ? { refresh: true } : {}),
+    })
+    if (scopeVersion !== getSessionScopeVersion()) return get().modelInventory
+    // A newer refresh started while this one was in flight; drop this late
+    // result so a slower older response cannot overwrite a newer catalog.
+    if (requestSeq !== inventoryRequestSeq) return get().modelInventory
+    const allOpts = optsRes.providers ?? []
+    // Core's own picker lists authenticated-but-not-current providers as
+    // switchable; only explicitly unauthenticated ones are hidden. Wire
+    // rows key providers by name, so slug is synthesized here as the
+    // app-side tab key instead of expecting it from the core.
+    const configured = allOpts
+      .filter((p) => p.is_current || p.authenticated !== false)
+      .sort((a, b) => (b.is_current ? 1 : 0) - (a.is_current ? 1 : 0))
+      .map((p) => ({ ...p, slug: p.slug ?? p.name }))
+    set({ modelInventory: configured })
+    return configured
   },
 
   setReasoningEffort: async (client, effort, profile = 'default') => {
