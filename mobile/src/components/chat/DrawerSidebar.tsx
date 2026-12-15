@@ -29,12 +29,14 @@ import Feather from '@expo/vector-icons/Feather'
 import * as Haptics from 'expo-haptics'
 import { useRouter } from 'expo-router'
 
-import { DrawerSessionRow } from '@/components/chat/DrawerSessionRow'
+import { DrawerJobRow, DrawerSessionRow } from '@/components/chat/DrawerSessionRow'
 import { GlassSurface } from '@/components/ui/GlassSurface'
 import { useGateway } from '@/runtime/GatewayProvider'
 import type { SessionListRow } from '@/core/gateway/protocol'
 import {
   buildSessionSections,
+  type CronJobRow,
+  cronRunLabel,
   type SessionSectionKey,
 } from '@/core/gateway/sessionRows'
 import { useTranslation } from '@/core/i18n'
@@ -66,13 +68,16 @@ const SECTION_TITLE_KEY = {
 
 export const DRAWER_WIDTH = 308
 
+/** A chat or report row, or one line of the Cron tab's job list. */
+type DrawerItem = SessionListRow | CronJobRow
+
 interface SessionSection {
-  key: string
-  title: string
-  data: SessionListRow[]
+  /** The time-bucket header of the chats list; the Cron tab's levels carry none. */
+  title?: string
+  data: DrawerItem[]
 }
 
-const extractSessionKey = (item: SessionListRow) => item.id
+const extractSessionKey = (item: DrawerItem) => ('kind' in item ? `job:${item.job}` : item.id)
 
 export const DrawerSidebar = React.memo(function DrawerSidebar({
   visible,
@@ -151,6 +156,8 @@ export const DrawerSidebar = React.memo(function DrawerSidebar({
   const resetToBlankSession = useChatStore((s) => s.resetToBlankSession)
 
   const [listTab, setListTab] = useState<'chats' | 'cron'>('chats')
+  // The cron job whose reports the Cron tab lists; null shows the jobs themselves.
+  const [cronJob, setCronJob] = useState<string | null>(null)
   const [searchOpen, setSearchOpen] = useState(false)
   const [contextMenu, setContextMenu] =
     useState<SessionContextMenuTarget | null>(null)
@@ -411,15 +418,17 @@ export const DrawerSidebar = React.memo(function DrawerSidebar({
   const lastSectionsRef = useRef<{
     scope: string
     cronCount: number
+    openCronJob: string | null
     sections: SessionSection[]
   }>({
     scope: scopeKey,
     cronCount: 0,
+    openCronJob: null,
     sections: [],
   })
 
   const listActive = visible || edgePeeking
-  const { cronCount, sections } = useMemo(() => {
+  const { cronCount, sections, openCronJob } = useMemo(() => {
     if (
       !listActive &&
       sessions.length > 0 &&
@@ -435,19 +444,22 @@ export const DrawerSidebar = React.memo(function DrawerSidebar({
       listTab,
       pinnedIds: pinnedSet,
       lastActiveById,
+      cronJob,
     })
     const computed = {
       scope: scopeKey,
       cronCount: grouped.cronCount,
-      sections: grouped.sections.map((section) => ({
-        key: section.key,
-        title: t(SECTION_TITLE_KEY[section.key]),
-        data: section.data,
-      })),
+      openCronJob: grouped.openCronJob,
+      sections: grouped.sections.map((section) =>
+        section.kind === 'time'
+          ? { title: t(SECTION_TITLE_KEY[section.key]), data: section.data }
+          : { data: section.data },
+      ),
     }
     lastSectionsRef.current = computed
     return computed
   }, [
+    cronJob,
     lastActiveById,
     listActive,
     listTab,
@@ -458,6 +470,17 @@ export const DrawerSidebar = React.memo(function DrawerSidebar({
     sessions,
     t,
   ])
+
+  // An open job belongs to one server scope. Another gateway or profile starts at the job list, also
+  // when the switch happened while the drawer was closed.
+  useEffect(() => {
+    setCronJob(null)
+  }, [scopeKey])
+  // It also belongs to a job that still has reports. Once the last one is gone the list is back at the
+  // jobs, and a later report must not reopen the job on its own.
+  useEffect(() => {
+    if (listActive && listTab === 'cron' && cronJob && openCronJob === null) setCronJob(null)
+  }, [cronJob, listActive, listTab, openCronJob])
 
   const handleNewChat = () => {
     void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {})
@@ -700,18 +723,27 @@ export const DrawerSidebar = React.memo(function DrawerSidebar({
     [listTab, styles.emptyBox, styles.emptySubtitle, styles.emptyTitle, t],
   )
 
+  const handleOpenCronJob = useCallback((job: string) => {
+    void Haptics.selectionAsync().catch(() => {})
+    Keyboard.dismiss()
+    setContextMenu(null)
+    setCronJob(job)
+  }, [])
+  const cronRunsLabel = useCallback((count: number) => t('drawer.cronRuns', { count }), [t])
+
   const renderSectionHeader = useCallback(
-    ({ section }: { section: { title: string } }) => (
-      <Text style={styles.sectionHeader}>{section.title}</Text>
-    ),
+    ({ section }: { section: SessionSection }) =>
+      section.title == null ? null : <Text style={styles.sectionHeader}>{section.title}</Text>,
     [styles.sectionHeader],
   )
 
   const rowRenderStateRef = useRef({
     actionLabels,
     contextMenuId: contextMenu?.row.id ?? null,
+    cronRunsLabel,
     fallbackTitle,
     handleLongPressSession,
+    handleOpenCronJob,
     handleSelectSession,
     palette,
     pinnedSet,
@@ -723,8 +755,10 @@ export const DrawerSidebar = React.memo(function DrawerSidebar({
   rowRenderStateRef.current = {
     actionLabels,
     contextMenuId: contextMenu?.row.id ?? null,
+    cronRunsLabel,
     fallbackTitle,
     handleLongPressSession,
+    handleOpenCronJob,
     handleSelectSession,
     palette,
     pinnedSet,
@@ -746,8 +780,18 @@ export const DrawerSidebar = React.memo(function DrawerSidebar({
   )
 
   const renderSessionItem = useCallback(
-    ({ item }: { item: SessionListRow }) => {
+    ({ item, section }: { item: DrawerItem; section: SessionSection }) => {
       const ctx = rowRenderStateRef.current
+      if ('kind' in item) {
+        return (
+          <DrawerJobRow
+            item={item}
+            palette={ctx.palette}
+            countLabel={ctx.cronRunsLabel(item.count)}
+            onSelect={ctx.handleOpenCronJob}
+          />
+        )
+      }
       const isCurrent =
         item.id === ctx.storedSessionId ||
         (Boolean(item.resolved_id) && item.resolved_id === ctx.storedSessionId)
@@ -760,6 +804,7 @@ export const DrawerSidebar = React.memo(function DrawerSidebar({
       return (
         <DrawerSessionRow
           item={item}
+          titleOverride={section.title == null ? cronRunLabel(item.title) : undefined}
           isCurrent={isCurrent}
           isPinned={isPinned}
           isHighlighted={isHighlighted}
@@ -823,7 +868,9 @@ export const DrawerSidebar = React.memo(function DrawerSidebar({
                   setContextMenu(null)
                   setSearchQuery('')
                   setSearchOpen(false)
-                  setListTab('chats')
+                  // Inside a job: back returns to the job list; there, to the chats.
+                  if (openCronJob) setCronJob(null)
+                  else setListTab('chats')
                 }}
                 hitSlop={10}
                 accessibilityRole="button"
@@ -834,11 +881,11 @@ export const DrawerSidebar = React.memo(function DrawerSidebar({
                   color={palette.textPrimary}
                 />
                 <Text style={styles.navBackLabel}>
-                  {t('drawer.chatsPill')}
+                  {t(openCronJob ? 'drawer.reportsPill' : 'drawer.chatsPill')}
                 </Text>
               </Pressable>
-              <Text style={styles.subPageTitle}>
-                {t('drawer.reportsPill')}
+              <Text style={styles.subPageTitle} numberOfLines={1}>
+                {openCronJob ?? t('drawer.reportsPill')}
               </Text>
             </View>
           ) : (

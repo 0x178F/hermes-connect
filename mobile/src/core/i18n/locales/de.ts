@@ -67,6 +67,8 @@ export const de = {
     noChatsSubtitle: 'Neue Chats erscheinen hier',
     noReportsTitle: 'Noch keine Berichte',
     noReportsSubtitle: 'Geplante Berichte erscheinen hier',
+    cronRuns_one: '{{count}} Lauf',
+    cronRuns: '{{count}} Läufe',
     settingsTitle: 'Einstellungen',
     actionRename: 'Umbenennen',
     actionPin: 'Anheften',

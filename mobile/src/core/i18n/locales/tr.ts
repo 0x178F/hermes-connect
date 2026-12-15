@@ -67,6 +67,8 @@ export const tr = {
     noChatsSubtitle: 'Yeni sohbetler burada görünecek',
     noReportsTitle: 'Henüz rapor yok',
     noReportsSubtitle: 'Zamanlanmış görev raporları burada görünecek',
+    cronRuns_one: '{{count}} çalışma',
+    cronRuns: '{{count}} çalışma',
     settingsTitle: 'Ayarlar',
     actionRename: 'Yeniden Adlandır',
     actionPin: 'Sabitle',

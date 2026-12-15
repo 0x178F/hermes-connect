@@ -18,6 +18,7 @@ import Feather from '@expo/vector-icons/Feather'
 
 import type { SessionContextMenuTarget } from '@/components/chat/SessionContextMenu'
 import type { SessionListRow } from '@/core/gateway/protocol'
+import type { CronJobRow } from '@/core/gateway/sessionRows'
 import { type ThemePalette, typography } from '@/core/theme/tokens'
 import type { SessionLiveBadgeState } from '@/store/useSessionsStore'
 
@@ -79,6 +80,7 @@ function PulsingAgentBadge({
 
 export const DrawerSessionRow = React.memo(function DrawerSessionRow({
   item,
+  titleOverride,
   isCurrent,
   isPinned,
   isHighlighted,
@@ -92,6 +94,8 @@ export const DrawerSessionRow = React.memo(function DrawerSessionRow({
   onLongPress,
 }: {
   item: SessionListRow
+  /** Stands in for the title under a header that already names the job: a cron run shows its stamp. */
+  titleOverride?: string
   isCurrent: boolean
   isPinned: boolean
   isHighlighted: boolean
@@ -179,7 +183,7 @@ export const DrawerSessionRow = React.memo(function DrawerSessionRow({
           ]}
           numberOfLines={1}
         >
-          {item.title || item.preview?.slice(0, 42) || fallbackTitle}
+          {titleOverride || item.title || item.preview?.slice(0, 42) || fallbackTitle}
         </Text>
 
         <View style={styles.rowRightMeta}>
@@ -197,6 +201,38 @@ export const DrawerSessionRow = React.memo(function DrawerSessionRow({
         </View>
       </Pressable>
     </View>
+  )
+})
+
+/** One line per cron job on the Cron tab: the job, its report count and a disclosure chevron. */
+export const DrawerJobRow = React.memo(function DrawerJobRow({
+  item,
+  palette,
+  countLabel,
+  onSelect,
+}: {
+  item: CronJobRow
+  palette: ThemePalette
+  /** What a screen reader says for the count, e.g. "51 runs". */
+  countLabel: string
+  onSelect: (job: string) => void
+}) {
+  const styles = getStyles(palette)
+  return (
+    <Pressable
+      style={({ pressed }) => [styles.sessionRow, pressed && styles.rowPressed]}
+      onPress={() => onSelect(item.job)}
+      accessibilityRole="button"
+      accessibilityLabel={`${item.job}, ${countLabel}`}
+    >
+      <Text style={styles.sessionTitle} numberOfLines={1}>
+        {item.job}
+      </Text>
+      <View style={styles.rowRightMeta}>
+        <Text style={styles.rowCount}>{item.count}</Text>
+        <Feather name="chevron-right" size={14} color={palette.textMuted} />
+      </View>
+    </Pressable>
   )
 })
 
@@ -239,6 +275,12 @@ function createStyles(palette: ThemePalette) {
       alignItems: 'center',
       gap: 6,
       flexShrink: 0,
+    },
+    rowCount: {
+      ...typography.caption,
+      fontSize: 13,
+      color: palette.textMuted,
+      fontVariant: ['tabular-nums'],
     },
     liveDot: {
       width: 7,

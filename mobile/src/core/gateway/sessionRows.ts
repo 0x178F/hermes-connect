@@ -8,9 +8,37 @@ export type SessionSectionKey =
   | 'prev7Days'
   | 'older'
 
-interface SessionSectionGroup {
-  key: SessionSectionKey
-  data: SessionListRow[]
+/** One line of the Cron tab's job list: the job and how many of its reports are listed. */
+export type CronJobRow = { kind: 'job'; job: string; count: number }
+
+/** Chats split into time buckets; the Cron tab shows the jobs, or one job's runs. */
+type SessionSectionGroup =
+  | { kind: 'time'; key: SessionSectionKey; data: SessionListRow[] }
+  | { kind: 'cron-jobs'; data: CronJobRow[] }
+  | { kind: 'cron-job'; data: SessionListRow[] }
+
+// The scheduler titles a run `<job> · <Mon DD HH:MM>` under the C locale: a month abbreviation (Latin
+// letters, so a Turkish name passes too), a real day and a real clock time. Anything else is not a stamp.
+// The letter block skips × and ÷, which sit between the Latin-1 letters but are not letters.
+const RUN_STAMP_SEPARATOR = ' · '
+const RUN_STAMP = /^[A-Za-zÀ-ÖØ-öø-ÿĀ-ſ]{1,4} (0[1-9]|[12]\d|3[01]) (0\d|1\d|2[0-3]):[0-5]\d$/
+
+/** Where the run stamp starts in a run title, or -1 when the title does not end in a stamp. */
+function runStampIndex(title: string): number {
+  const cut = title.lastIndexOf(RUN_STAMP_SEPARATOR)
+  return cut > 0 && RUN_STAMP.test(title.slice(cut + RUN_STAMP_SEPARATOR.length)) ? cut : -1
+}
+
+/** Job a cron run belongs to: the title before its run stamp, or the whole title. */
+function cronJobName(title = ''): string {
+  const cut = runStampIndex(title)
+  return cut < 0 ? title : title.slice(0, cut)
+}
+
+/** What a run shows under its job header: its stamp, or nothing when the title has none. */
+export function cronRunLabel(title = ''): string | undefined {
+  const cut = runStampIndex(title)
+  return cut < 0 ? undefined : title.slice(cut + RUN_STAMP_SEPARATOR.length)
 }
 
 const toEpochSec = (val: number | string | null | undefined): number => {
@@ -54,8 +82,7 @@ export function normalizeSessionRows(
     }))
     .sort(
       (a, b) =>
-        effectiveSessionActivitySec(b, lastActiveById) -
-        effectiveSessionActivitySec(a, lastActiveById),
+        effectiveSessionActivitySec(b, lastActiveById) - effectiveSessionActivitySec(a, lastActiveById),
     )
 }
 
@@ -70,6 +97,33 @@ export function mergeSessionRows(preferred: SessionListRow[], additional: Sessio
   })
 }
 
+/** When a cron run started, which is also the stamp in its title; its effective activity when the start is unknown. */
+function cronRunTimeSec(row: SessionListRow, lastActiveById: Record<string, number>): number {
+  return toEpochSec(row.started_at) || effectiveSessionActivitySec(row, lastActiveById)
+}
+
+/** The cron jobs among the runs, latest run first and each job's runs newest first. */
+function groupCronRuns(
+  runs: SessionListRow[],
+  lastActiveById: Record<string, number>,
+): { job: string; runs: SessionListRow[] }[] {
+  const byJob = new Map<string, SessionListRow[]>()
+  for (const row of runs) {
+    const job = cronJobName(row.title)
+    const siblings = byJob.get(job)
+    if (siblings) siblings.push(row)
+    else byJob.set(job, [row])
+  }
+  const newestRunFirst = (a: SessionListRow, b: SessionListRow) =>
+    cronRunTimeSec(b, lastActiveById) - cronRunTimeSec(a, lastActiveById)
+  return [...byJob]
+    .map(([job, jobRuns]) => {
+      jobRuns.sort(newestRunFirst)
+      return { job, runs: jobRuns }
+    })
+    .sort((a, b) => newestRunFirst(a.runs[0]!, b.runs[0]!))
+}
+
 export function buildSessionSections(args: {
   sessions: SessionListRow[]
   searchResults: SessionListRow[]
@@ -77,7 +131,14 @@ export function buildSessionSections(args: {
   listTab: 'chats' | 'cron'
   pinnedIds: ReadonlySet<string>
   lastActiveById: Record<string, number>
-}): { cronCount: number; sections: SessionSectionGroup[] } {
+  /** The cron job whose reports the Cron tab lists; without one it lists the jobs. */
+  cronJob?: string | null
+}): {
+  cronCount: number
+  sections: SessionSectionGroup[]
+  /** The job whose reports are listed; null when the tab shows the jobs. */
+  openCronJob: string | null
+} {
   const q = args.query.toLowerCase()
   const matchesSearch = (s: SessionListRow) =>
     (s.title ?? '').toLowerCase().includes(q) ||
@@ -95,14 +156,31 @@ export function buildSessionSections(args: {
     }
   }
 
-  const chats = rows.filter(s => s.source !== 'cron')
   const crons = rows.filter(
     s =>
       s.source === 'cron' &&
       Boolean(s.title && s.title.trim()) &&
       (s.message_count ?? s.live_message_count ?? 0) >= 2,
   )
-  const sourceRows = args.listTab === 'chats' ? chats : crons
+  if (args.listTab === 'cron') {
+    const groups = groupCronRuns(crons, args.lastActiveById)
+    const open = args.cronJob ? groups.find(group => group.job === args.cronJob) : undefined
+    return {
+      cronCount: crons.length,
+      openCronJob: open?.job ?? null,
+      sections: open
+        ? [{ kind: 'cron-job', data: open.runs }]
+        : groups.length
+          ? [
+              {
+                kind: 'cron-jobs',
+                data: groups.map(({ job, runs }) => ({ kind: 'job' as const, job, count: runs.length })),
+              },
+            ]
+          : [],
+    }
+  }
+  const chats = rows.filter(s => s.source !== 'cron')
 
   const buckets: Record<SessionSectionKey, SessionListRow[]> = {
     pinned: [],
@@ -112,12 +190,11 @@ export function buildSessionSections(args: {
     older: [],
   }
 
-  for (const row of sourceRows) {
+  for (const row of chats) {
     if (!row) continue
     if (
-      args.listTab === 'chats' &&
-      (args.pinnedIds.has(row.id) ||
-        (row.resolved_id != null && args.pinnedIds.has(row.resolved_id)))
+      args.pinnedIds.has(row.id) ||
+      (row.resolved_id != null && args.pinnedIds.has(row.resolved_id))
     ) {
       buckets.pinned.push(row)
       continue
@@ -140,8 +217,9 @@ export function buildSessionSections(args: {
   ]
   return {
     cronCount: crons.length,
+    openCronJob: null,
     sections: order
       .filter(key => buckets[key].length > 0)
-      .map(key => ({ key, data: buckets[key] })),
+      .map(key => ({ kind: 'time' as const, key, data: buckets[key] })),
   }
 }
