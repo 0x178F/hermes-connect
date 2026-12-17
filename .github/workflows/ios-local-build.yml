@@ -56,10 +56,3 @@ jobs:
           bunx eas-cli submit --platform ios --profile production \
             --path "$RUNNER_TEMP/hermes.ipa" --non-interactive
         working-directory: mobile
-
-      - name: Upload .ipa artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: hermes-ios-ipa
-          path: ${{ runner.temp }}/hermes.ipa
-          retention-days: 7
