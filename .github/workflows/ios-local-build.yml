@@ -1,0 +1,65 @@
+name: iOS local build (EAS quota fallback)
+
+# Builds the iOS production binary on the GitHub macOS runner with
+# `eas build --local` (Xcode preinstalled; does NOT consume EAS cloud
+# build quota) and submits the .ipa to App Store Connect.
+# Personal config overlay + EAS session arrive via repository secrets;
+# nothing personal is committed to this public repo.
+
+on:
+  workflow_dispatch:
+    inputs:
+      submit:
+        description: "Submit the .ipa to App Store Connect after building"
+        type: boolean
+        default: true
+
+jobs:
+  build:
+    runs-on: macos-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - name: Restore EAS session
+        env:
+          EXPO_STATE_JSON: ${{ secrets.EXPO_STATE_JSON }}
+        run: |
+          mkdir -p "$HOME/.expo"
+          printf '%s' "$EXPO_STATE_JSON" > "$HOME/.expo/state.json"
+
+      - name: Overlay personal build config
+        env:
+          HERMES_APP_JSON: ${{ secrets.HERMES_APP_JSON }}
+          HERMES_EAS_JSON: ${{ secrets.HERMES_EAS_JSON }}
+        run: |
+          printf '%s' "$HERMES_APP_JSON" | base64 --decode > mobile/app.json
+          printf '%s' "$HERMES_EAS_JSON" | base64 --decode > mobile/eas.json
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+        working-directory: mobile
+
+      - name: Build iOS locally
+        run: |
+          bunx eas-cli build --platform ios --profile production \
+            --local --non-interactive --output "$RUNNER_TEMP/hermes.ipa"
+        working-directory: mobile
+
+      - name: Submit to App Store Connect
+        if: ${{ inputs.submit }}
+        run: |
+          bunx eas-cli submit --platform ios --profile production \
+            --path "$RUNNER_TEMP/hermes.ipa" --non-interactive
+        working-directory: mobile
+
+      - name: Upload .ipa artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: hermes-ios-ipa
+          path: ${{ runner.temp }}/hermes.ipa
+          retention-days: 7
