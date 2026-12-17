@@ -208,7 +208,7 @@ export const en = {
     connectionLabel: 'Add New',
     tabQuickPair: 'QR Pairing',
     tabDirectServer: 'Manual Setup',
-    openQrScannerBtn: 'Enable Camera',
+    openQrScannerBtn: 'Continue',
     qrScannerLiveHint: 'Align the QR code inside the frame',
     cameraPermissionDenied:
       'Camera access is disabled. Enable it in device Settings > Camera or use Manual Setup.',

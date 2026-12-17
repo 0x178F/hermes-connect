@@ -210,7 +210,7 @@ export const tr = {
     connectionLabel: 'Yeni Ekle',
     tabQuickPair: 'QR ile Eşleştir',
     tabDirectServer: 'Manuel Kurulum',
-    openQrScannerBtn: 'Kamerayı Aç',
+    openQrScannerBtn: 'Devam',
     qrScannerLiveHint: 'QR kodu çerçeveye hizala',
     cameraPermissionDenied:
       'Kamera erişimi kapalı. Cihaz Ayarları > Kamera menüsünden izin ver veya Manuel Kurulum seçeneğini kullan.',

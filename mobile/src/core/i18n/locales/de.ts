@@ -210,10 +210,10 @@ export const de = {
     connectionLabel: 'Hinzufügen',
     tabQuickPair: 'QR-Kopplung',
     tabDirectServer: 'Manuell',
-    openQrScannerBtn: 'Kamera öffnen',
+    openQrScannerBtn: 'Weiter',
     qrScannerLiveHint: 'QR-Code im Rahmen ausrichten',
     cameraPermissionDenied:
-      'Kamerazugriff deaktiviert. Bitte in den Geräteeinstellungen aktivieren.',
+      'Kamerazugriff deaktiviert. Aktiviere ihn in den Geräteeinstellungen unter „Kamera“ oder verwende den Tab „Manuell“.',
     step1Title: 'Kopplung starten',
     step1Desc:
       'Führe den folgenden Befehl im Hermes-Terminal aus. Der Server startet automatisch und zeigt einen QR-Code an.',

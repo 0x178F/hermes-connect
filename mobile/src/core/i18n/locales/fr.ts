@@ -210,10 +210,10 @@ export const fr = {
     connectionLabel: 'Ajouter',
     tabQuickPair: 'Code QR',
     tabDirectServer: 'Manuel',
-    openQrScannerBtn: 'Activer la caméra',
+    openQrScannerBtn: 'Continuer',
     qrScannerLiveHint: 'Alignez le QR code dans le cadre',
     cameraPermissionDenied:
-      "Accès à la caméra refusé. Activez-le dans les Réglages de l'appareil.",
+      "Accès à la caméra refusé. Activez-le dans Réglages > Caméra ou utilisez l'onglet « Manuel ».",
     step1Title: "Démarrer l'appairage",
     step1Desc:
       'Exécutez la commande ci-dessous dans le terminal Hermes. Le serveur démarre et affiche un QR code.',
