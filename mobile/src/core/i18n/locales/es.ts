@@ -210,10 +210,10 @@ export const es = {
     connectionLabel: 'Añadir',
     tabQuickPair: 'Código QR',
     tabDirectServer: 'Manual',
-    openQrScannerBtn: 'Abrir cámara',
+    openQrScannerBtn: 'Continuar',
     qrScannerLiveHint: 'Alinea el código QR en el marco',
     cameraPermissionDenied:
-      'Acceso a la cámara desactivado. Actívalo en los Ajustes del dispositivo.',
+      'Acceso a la cámara desactivado. Actívalo en Ajustes > Cámara o usa la pestaña «Manual».',
     step1Title: 'Iniciar emparejamiento',
     step1Desc:
       'Ejecuta el siguiente comando en la terminal de Hermes. El servidor se iniciará y mostrará un código QR.',
